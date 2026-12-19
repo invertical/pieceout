@@ -1,0 +1,16 @@
+<x-layouts.app title="About">
+    <div class="mx-auto max-w-2xl">
+        <p class="eyebrow mb-3">About Piece Out</p>
+        <h1 class="text-4xl font-extrabold tracking-tight">Big mosaics, shared out</h1>
+        <div class="mt-6 space-y-4 text-lg leading-relaxed text-black/75">
+            <p>I made my first light painting mosaics a few years ago, inspired by Brian Matthew Hart and later Chris Bauer.</p>
+            <p>Mosaics are a lot of work. A great one can have hundreds of tiles; the biggest I made alone was 110, and it took a lot of time. A mosaic that a whole team builds spreads that effort around and turns it into a fun group project.</p>
+            <p>Piece Out has hosted community mosaics including the International Day of Light “Starry Night” with the Light Painting World Alliance, “White Light Only” and “Quarantine”.</p>
+            <p class="font-semibold text-ink">— Dan Chick</p>
+        </div>
+        <div class="card mt-10 flex items-center gap-4 p-5 text-sm">
+            <span class="diamond shrink-0"></span>
+            <span>Thanks to Nancy Nguyen for the Piece Out logo.</span>
+        </div>
+    </div>
+</x-layouts.app>

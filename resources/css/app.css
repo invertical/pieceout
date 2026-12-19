@@ -3,7 +3,45 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
+/* System fonts only: no requests to outside font services.
+   Colours come from the logo: charcoal #333 and amber #F9AE3B. */
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --color-ink: #1f1f22;
+    --color-charcoal: #333336;
+    --color-paper: #f7f5f1;
+    --color-amber-brand: #f9ae3b;
+    --color-amber-deep: #c77a06;
+    --color-stage: #111113;
 }
+
+body { @apply bg-paper text-ink antialiased; }
+
+@utility card { @apply rounded-2xl border border-black/5 bg-white shadow-sm; }
+@utility stage { @apply rounded-2xl bg-stage p-2 shadow-xl ring-1 ring-black/10 sm:p-3; }
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-brand focus-visible:ring-offset-2 disabled:opacity-50; }
+@utility btn-primary { @apply btn bg-amber-brand text-ink hover:bg-amber-deep hover:text-white; }
+@utility btn-dark { @apply btn bg-charcoal text-white hover:bg-ink; }
+@utility btn-ghost { @apply btn border border-black/15 bg-white text-ink hover:border-black/30; }
+@utility btn-danger { @apply btn bg-red-600 text-white hover:bg-red-700; }
+@utility link { @apply font-medium text-amber-deep underline-offset-2 hover:underline; }
+@utility field-label { @apply mb-1.5 block text-sm font-semibold text-charcoal; }
+@utility field { @apply block w-full rounded-xl border border-black/15 bg-white px-3.5 py-2.5 text-ink shadow-xs placeholder:text-black/35 focus:border-amber-brand focus:ring-2 focus:ring-amber-brand/40 focus:outline-none; }
+@utility eyebrow { @apply text-xs font-bold tracking-[0.18em] text-amber-deep uppercase; }
+
+/* The diamond from the logo, used as a marker. */
+@utility diamond { @apply inline-block size-2.5 rotate-45 rounded-[2px] bg-amber-brand; }
+
+/* Progress bar */
+.progress { @apply h-2 overflow-hidden rounded-full bg-black/10; }
+.progress > span { @apply block h-full rounded-full bg-amber-brand; }
+
+/* Tile grid on a project page */
+.tile-grid { display: grid; gap: 1px; background: #1b1b1e; border-radius: 0.75rem; overflow: hidden; }
+.tile-grid > * { aspect-ratio: 1; position: relative; display: block; }
+.tile-grid .t-open { background: #27272b; }
+.tile-grid .t-taken { background: repeating-linear-gradient(45deg, #2c2c31 0 4px, #232327 4px 8px); }
+.tile-grid .t-done img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tile-grid .t-mine { background: var(--color-amber-brand); }
+.tile-grid button.t-open { border: 0; padding: 0; width: 100%; }
+.tile-grid button.t-open:hover { background: var(--color-amber-brand); cursor: pointer; }

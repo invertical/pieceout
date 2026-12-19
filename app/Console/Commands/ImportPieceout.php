@@ -74,6 +74,10 @@ class ImportPieceout extends Command
         $this->info(sprintf('Imported %d accounts, %d projects, %d tiles; copied %d images.',
             count($data['users']), count($data['projects']), count($data['tiles']), $copied));
 
+        foreach (\App\Models\Tile::whereNotNull('image_path')->pluck('image_path') as $path) {
+            Mosaic::thumb($path, 160);  // so the first visitors don't wait for thumbnails
+        }
+
         if (! $this->option('no-render')) {
             foreach (Project::orderBy('id')->get() as $project) {
                 Mosaic::render($project);

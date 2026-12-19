@@ -7,6 +7,10 @@
             <p>Mosaics are a lot of work. A great one can have hundreds of tiles; the biggest I made alone was 110, and it took a lot of time. A mosaic that a whole team builds spreads that effort around and turns it into a fun group project.</p>
             <p>Piece Out has hosted community mosaics including the International Day of Light “Starry Night” with the Light Painting World Alliance, “White Light Only” and “Quarantine”.</p>
             <p class="font-semibold text-ink">— Dan Chick</p>
+            <p class="flex flex-wrap gap-x-5 gap-y-1 text-base">
+                <a href="https://www.everythingismadeup.com/" class="link">everythingismadeup.com</a>
+                <a href="https://www.instagram.com/hackthelight" class="link">Instagram &#64;hackthelight</a>
+            </p>
         </div>
         <div class="card mt-10 p-6">
             <p class="eyebrow mb-2">Part of the LightPainters.com family</p>

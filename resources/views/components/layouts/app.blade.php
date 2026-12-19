@@ -11,11 +11,15 @@
 </head>
 <body class="min-h-screen flex flex-col">
 <header class="sticky top-0 z-30 border-b border-black/5 bg-white/90 backdrop-blur">
-    <div class="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 sm:px-6">
-        <a href="{{ route('home') }}" class="shrink-0" aria-label="Piece Out home">
-            <img src="/images/pieceout-logo-600.png" alt="Piece Out" class="h-9 w-auto sm:h-11" width="600" height="188">
-        </a>
-        <nav class="ml-auto flex items-center gap-1 text-sm font-semibold sm:gap-2">
+    <div class="mx-auto flex max-w-6xl items-center gap-2 px-3 py-3 sm:gap-4 sm:px-6">
+        <div class="flex shrink-0 items-center gap-2 sm:gap-3">
+            <a href="{{ route('home') }}" aria-label="Piece Out home">
+                <img src="/images/pieceout-logo-600.png" alt="Piece Out" class="h-7 w-auto sm:h-11" width="600" height="188">
+            </a>
+            <span class="text-[11px] leading-tight font-medium text-black/55 sm:text-sm">by
+                <a href="https://www.lightpainters.com" class="font-semibold text-charcoal hover:text-amber-deep hover:underline">LightPainters.com</a></span>
+        </div>
+        <nav class="ml-auto flex items-center gap-0.5 text-sm font-semibold whitespace-nowrap sm:gap-2">
             <a href="{{ route('home') }}" class="hidden rounded-full px-3 py-2 hover:bg-black/5 sm:inline">Projects</a>
             <a href="{{ route('about') }}" class="hidden rounded-full px-3 py-2 hover:bg-black/5 sm:inline">About</a>
             @auth
@@ -37,8 +41,8 @@
                     </div>
                 </details>
             @else
-                <a href="{{ route('login') }}" class="rounded-full px-3 py-2 hover:bg-black/5">Sign in</a>
-                <a href="{{ route('register') }}" class="btn-primary !py-2">Join</a>
+                <a href="{{ route('login') }}" class="rounded-full px-2 py-2 hover:bg-black/5 sm:px-3">Sign in</a>
+                <a href="{{ route('register') }}" class="btn-primary !px-4 !py-2">Join</a>
             @endauth
         </nav>
     </div>

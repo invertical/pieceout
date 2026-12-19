@@ -28,7 +28,7 @@
     <div class="grid grid-cols-3 gap-2 sm:grid-cols-6 lg:grid-cols-8">
         @foreach ($tiles as $t)
             <a href="{{ route('projects.show', $t->project) }}" title="{{ $t->project->title }}" class="overflow-hidden rounded-lg bg-stage">
-                <img src="{{ route('media.tile', [$t, 'sm']) }}" alt="" loading="lazy" class="aspect-square w-full object-cover">
+                <img src="{{ route('media.tile', [$t, 'sm']) }}?v={{ $t->added_at?->timestamp }}" alt="" loading="lazy" class="aspect-square w-full object-cover">
             </a>
         @endforeach
     </div>

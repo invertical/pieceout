@@ -110,7 +110,7 @@
                 @php $isMine = $user && $t->assigned_to === $user->id && ! $t->added_at; @endphp
                 @if ($t->added_at && $t->image_path)
                     <a href="{{ route('media.tile', [$t, 'lg']) }}" class="t-done" title="{{ $t->label() }}" target="_blank" rel="noopener">
-                        <img src="{{ route('media.tile', [$t, 'sm']) }}" alt="" loading="lazy">
+                        <img src="{{ route('media.tile', [$t, 'sm']) }}?v={{ $t->added_at?->timestamp }}" alt="" loading="lazy" decoding="async">
                     </a>
                 @elseif ($t->assigned_to)
                     <span class="t-taken {{ $isMine ? 't-mine' : '' }}" title="{{ $isMine ? 'Your tile' : 'Being painted' }}"></span>

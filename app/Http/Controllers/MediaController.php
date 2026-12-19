@@ -41,7 +41,8 @@ class MediaController extends Controller
         abort_unless($tile->image_path && $tile->added_at, 404);
         $path = $size === 'lg' ? $tile->image_path : Mosaic::thumb($tile->image_path, self::SIZES[$size]);
 
-        return $this->send($path);
+        // URLs carry ?v=<added time>, so a tile image never changes at the same address: cache it for a month.
+        return $this->send($path, cache: 'public, max-age=2592000, immutable');
     }
 
     /** The reference piece is for the person holding the tile (and admins). */
@@ -60,13 +61,13 @@ class MediaController extends Controller
         abort_unless($project->isVisibleTo($request->user()), 404);
     }
 
-    private function send(string $path, ?string $download = null, bool $private = false)
+    private function send(string $path, ?string $download = null, bool $private = false, ?string $cache = null)
     {
         $disk = Mosaic::disk();
         abort_unless($disk->exists($path), 404);
         $headers = [
             'Content-Type' => 'image/jpeg',
-            'Cache-Control' => ($private ? 'private' : 'public').', max-age=3600',
+            'Cache-Control' => $cache ?? (($private ? 'private' : 'public').', max-age=3600'),
             'X-Content-Type-Options' => 'nosniff',
         ];
 

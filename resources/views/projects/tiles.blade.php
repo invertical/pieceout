@@ -8,7 +8,7 @@
             @foreach ($tiles as $t)
                 <figure class="group">
                     <a href="{{ route('media.tile', [$t, 'lg']) }}" target="_blank" rel="noopener" class="block overflow-hidden rounded-xl bg-stage">
-                        <img src="{{ route('media.tile', [$t, 'md']) }}" alt="" loading="lazy" class="aspect-square w-full object-cover transition duration-300 group-hover:scale-105">
+                        <img src="{{ route('media.tile', [$t, 'md']) }}?v={{ $t->added_at?->timestamp }}" alt="" loading="lazy" class="aspect-square w-full object-cover transition duration-300 group-hover:scale-105">
                     </a>
                     <figcaption class="mt-1.5 truncate text-xs text-black/60">
                         @if ($t->contributor)

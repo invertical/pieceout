@@ -18,6 +18,8 @@ use RuntimeException;
  *   tiles/{project}/{tile}.jpg       uploaded tile art (re-encoded, no metadata)
  *   pieces/{project}/{tile}.jpg      cached reference piece of the source for one tile
  *   photos/{project}/{photo}.jpg     photo mosaics: one photo of the set, square, PHOTO_EDGE px
+ *   projects/{id}-sheet.jpg          every finished tile, untinted, SHEET_CELL px each: the page's tile grid
+ *                                    is drawn from this one image instead of hundreds of thumbnail requests
  */
 class Mosaic
 {
@@ -30,6 +32,8 @@ class Mosaic
     public const PIECE_SIZE = 600;
 
     public const PHOTO_EDGE = 400;
+
+    public const SHEET_CELL = 96;
 
     /** Largest single image accepted (also per file inside a zip). */
     public const PHOTO_MAX_BYTES = 40 * 1024 * 1024;
@@ -199,6 +203,16 @@ class Mosaic
         return $tiles->count();
     }
 
+    /** Photo mosaics keep only the result: drop the photo set (files and rows); tiles stay marked as filled. */
+    public static function discardPhotos(Project $project): void
+    {
+        $project->tiles()->update(['image_path' => null, 'photo_id' => null]);
+        $project->photos()->delete();
+        foreach (["photos/{$project->id}", "thumbs/160/photos/{$project->id}", "thumbs/480/photos/{$project->id}"] as $dir) {
+            self::disk()->deleteDirectory($dir);
+        }
+    }
+
     public static function storeSource(UploadedFile $file, Project $project): string
     {
         $img = @imagecreatefromstring(file_get_contents($file->getRealPath()));
@@ -245,6 +259,10 @@ class Mosaic
      */
     public static function render(Project $project): void
     {
+        // A finished photo mosaic no longer has its photos: keep the result it was built with.
+        if ($project->isPhoto() && $project->render_path && ! $project->tiles()->whereNotNull('image_path')->exists()) {
+            return;
+        }
         @ini_set('memory_limit', '1024M');
         $len = min($project->tile_length, intdiv(self::MAX_RENDER_EDGE, max($project->columns, $project->rows)));
         $w = $len * $project->columns;
@@ -268,10 +286,14 @@ class Mosaic
         }
 
         $count = 0;
+        $cell = self::SHEET_CELL;
+        $sheet = imagecreatetruecolor($cell * $project->columns, $cell * $project->rows);
+        imagefill($sheet, 0, 0, imagecolorallocate($sheet, 39, 39, 43));
+        $loaded = [];   // photo mosaics reuse the same photo many times: decode each once
         $tiles = $project->tiles()->whereNotNull('added_at')->whereNotNull('image_path')->orderBy('row')->orderBy('col')->get();
         foreach ($tiles as $tile) {
             try {
-                $img = self::load($tile->image_path);
+                $img = $loaded[$tile->image_path] ?? self::load($tile->image_path);
             } catch (RuntimeException) {
                 continue;
             }
@@ -279,7 +301,12 @@ class Mosaic
             $x = intdiv(imagesx($img) - $side, 2);
             $y = intdiv(imagesy($img) - $side, 2);
             imagecopyresampled($canvas, $img, $tile->col * $len, $tile->row * $len, $x, $y, $len, $len, $side, $side);
-            imagedestroy($img);
+            imagecopyresampled($sheet, $img, $tile->col * $cell, $tile->row * $cell, $x, $y, $cell, $cell, $side, $side);
+            if ($project->isPhoto() && count($loaded) < 400) {
+                $loaded[$tile->image_path] = $img;
+            } elseif (! isset($loaded[$tile->image_path])) {
+                imagedestroy($img);
+            }
             if ($small) {
                 [$r, $g, $b] = self::cellColor($small, $tile);
                 $tint = imagecreatetruecolor($len, $len);
@@ -290,6 +317,8 @@ class Mosaic
             $count++;
         }
 
+        self::saveJpeg($sheet, "projects/{$project->id}-sheet.jpg", 82);
+        imagedestroy($sheet);
         self::saveJpeg($canvas, "projects/{$project->id}-render.jpg", 88);
         self::saveJpeg(self::fit($canvas, self::WEB_EDGE), "projects/{$project->id}-render-web.jpg", 84);
         imagedestroy($canvas);

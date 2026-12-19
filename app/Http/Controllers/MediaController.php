@@ -35,6 +35,14 @@ class MediaController extends Controller
         return $this->send(Mosaic::thumb($project->source_path, 800));
     }
 
+    /** All finished tiles of a project in one image (the page's tile grid). */
+    public function sheet(Request $request, Project $project)
+    {
+        $this->visible($request, $project);
+
+        return $this->send("projects/{$project->id}-sheet.jpg", cache: 'public, max-age=2592000, immutable');
+    }
+
     public function tile(Request $request, Tile $tile, string $size)
     {
         $this->visible($request, $tile->project);

@@ -281,27 +281,39 @@ class PieceOutTest extends TestCase
 
         $p = Project::where('slug', 'photo-wave')->firstOrFail();
         $this->assertTrue($p->isPhoto());
-        $this->assertSame(3, $p->photos()->count());                 // blue + red + green; junk and the fake skipped
-        $this->assertSame(12, $p->tiles()->whereNotNull('photo_id')->count());
+        $this->assertSame(3, $p->photo_count);                        // blue + red + green; junk and the fake skipped
+        $this->assertSame(0, $p->photos()->count());                  // the set is not kept once built
+        $this->assertSame([], Storage::disk('local')->allFiles("photos/{$p->id}"));
+        $this->assertSame(12, $p->tiles()->whereNotNull('added_at')->count());
+        $this->assertSame(0, $p->tiles()->whereNotNull('image_path')->count());
         $this->assertSame(0, $p->processing_total);
         $this->assertStringContainsString('skipped 1', $p->processing_note);
         $this->assertNotNull($p->render_path);
+        Storage::disk('local')->assertExists("projects/{$p->id}-sheet.jpg");
         $this->assertSame([], Storage::disk('local')->files("incoming/{$p->id}"));
 
         $this->actingAs(User::factory()->create())->get('/projects/photo-wave')->assertNotFound();  // hidden until listed
         $page = $this->actingAs($admin)->get('/projects/photo-wave');
-        $page->assertOk()->assertSee('Built from 3 photos')->assertDontSee('Get a random tile');
+        $page->assertOk()->assertSee('Built from 3 photos')->assertDontSee('Get a random tile')->assertSee('/media/projects/photo-wave/tiles.jpg', false);
+        $this->get('/media/projects/photo-wave/tiles.jpg')->assertOk()->assertHeader('Content-Type', 'image/jpeg');
 
         $user = User::factory()->create();
         $p->forceFill(['is_listed' => true])->save();
         $this->actingAs($user)->post("/projects/photo-wave/tiles/random")->assertNotFound();
 
-        // rebuild keeps the set; removing photos clears the tiles
-        $this->actingAs($admin)->post("/admin/projects/photo-wave/render")->assertRedirect();
-        $this->assertSame(12, $p->tiles()->whereNotNull('photo_id')->count());
-        $this->actingAs($admin)->delete("/admin/projects/photo-wave/photos")->assertRedirect();
-        $this->assertSame(0, $p->photos()->count());
-        $this->assertSame(0, $p->tiles()->whereNotNull('image_path')->count());
+        // the result survives a re-render (render-all), and there is no rebuild for photo mosaics
+        $rendered = $p->fresh()->rendered_at;
+        Mosaic::render($p->fresh());
+        $this->assertEquals($rendered, $p->fresh()->rendered_at);
+        $this->actingAs($admin)->post('/admin/projects/photo-wave/render')->assertNotFound();
+
+        // a new set builds a new mosaic
+        $this->actingAs($admin)->put('/admin/projects/photo-wave', [
+            'title' => 'Photo Wave', 'tile_length' => 100,
+            'photos' => [UploadedFile::fake()->createWithContent('y.jpg', $this->jpegBytes(230, 220, 20))],
+        ])->assertRedirect('/projects/photo-wave');
+        $this->assertSame(1, $p->fresh()->photo_count);
+        $this->assertSame(12, $p->tiles()->whereNotNull('added_at')->count());
     }
 
     public function test_photo_project_needs_photos_and_paint_project_does_not(): void

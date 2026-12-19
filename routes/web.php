@@ -18,6 +18,7 @@ Route::get('/people/{user}', [ProfileController::class, 'show'])->name('people.s
 
 // Images (all files live outside the web folder)
 Route::get('/media/projects/{project}/mosaic.jpg', [MediaController::class, 'render'])->name('media.render');
+Route::get('/media/projects/{project}/tiles.jpg', [MediaController::class, 'sheet'])->name('media.sheet');
 Route::get('/media/projects/{project}/mosaic-full.jpg', [MediaController::class, 'renderFull'])->name('media.render.full');
 Route::get('/media/projects/{project}/source.jpg', [MediaController::class, 'source'])->name('media.source');
 Route::get('/media/tiles/{tile}/{size}.jpg', [MediaController::class, 'tile'])->whereIn('size', ['sm', 'md', 'lg'])->name('media.tile');
@@ -54,7 +55,6 @@ Route::middleware('auth')->group(function () {
         Route::get('/projects/{project}/edit', [AdminProjectController::class, 'edit'])->name('projects.edit');
         Route::put('/projects/{project}', [AdminProjectController::class, 'update'])->name('projects.update');
         Route::post('/projects/{project}/render', [AdminProjectController::class, 'render'])->name('projects.render');
-        Route::delete('/projects/{project}/photos', [AdminProjectController::class, 'removePhotos'])->name('projects.photos.remove');
         Route::delete('/tiles/{tile}/image', [AdminProjectController::class, 'removeTileImage'])->name('tiles.remove');
     });
 });

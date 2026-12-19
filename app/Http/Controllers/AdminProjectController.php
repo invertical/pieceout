@@ -74,8 +74,8 @@ class AdminProjectController extends Controller
             $project->forceFill(['source_path' => Mosaic::storeSource($request->file('source'), $project)])->save();
             $project->isPhoto() ? null : Mosaic::render($project);
         }
-        if ($project->isPhoto() && ($request->hasFile('photos') || $request->hasFile('source'))) {
-            $this->queuePhotos($request, $project);
+        if ($project->isPhoto() && $request->hasFile('photos')) {
+            $this->queuePhotos($request, $project);   // a new set builds a new mosaic
         }
 
         return redirect()->route('projects.show', $project)->with('status', 'Project saved.');
@@ -83,11 +83,7 @@ class AdminProjectController extends Controller
 
     public function render(Request $request, Project $project)
     {
-        if ($project->isPhoto()) {
-            $this->queuePhotos($request, $project);
-
-            return back()->with('status', 'Rebuilding the photo mosaic…');
-        }
+        abort_if($project->isPhoto(), 404);   // its photos are not kept; upload a new set instead
         Mosaic::render($project);
 
         return back()->with('status', "Mosaic rebuilt with {$project->render_tile_count} tiles.");
@@ -101,19 +97,6 @@ class AdminProjectController extends Controller
         $tile->forceFill(['image_path' => null, 'added_at' => null, 'added_by' => null, 'assigned_to' => null, 'assigned_at' => null])->save();
 
         return back()->with('status', "Removed the image from {$tile->label()}. Rebuild the mosaic to update it.");
-    }
-
-    public function removePhotos(Request $request, Project $project)
-    {
-        abort_unless($project->isPhoto(), 404);
-        $project->tiles()->update(['image_path' => null, 'photo_id' => null, 'added_at' => null, 'added_by' => null]);
-        $project->photos()->delete();
-        Mosaic::disk()->deleteDirectory("photos/{$project->id}");
-        Mosaic::disk()->deleteDirectory("thumbs/160/photos/{$project->id}");
-        Mosaic::disk()->deleteDirectory("thumbs/480/photos/{$project->id}");
-        Mosaic::render($project);
-
-        return back()->with('status', 'All photos removed. Upload a new set to rebuild the mosaic.');
     }
 
     /** Park the uploaded photos/zips and hand them to the queue worker (big zips take minutes). */

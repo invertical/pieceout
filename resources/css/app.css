@@ -41,7 +41,8 @@ body { @apply bg-paper text-ink antialiased; }
 .tile-grid > * { aspect-ratio: 1; position: relative; display: block; }
 .tile-grid .t-open { background: #27272b; }
 .tile-grid .t-taken { background: repeating-linear-gradient(45deg, #2c2c31 0 4px, #232327 4px 8px); }
-.tile-grid .t-done img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tile-grid .t-done { background-color: #27272b; background-image: var(--sheet); background-size: var(--sheet-size); }
+.tile-grid .t-done:hover { outline: 2px solid var(--color-amber-brand); outline-offset: -2px; z-index: 1; }
 .tile-grid .t-mine { background: var(--color-amber-brand); }
 .tile-grid button.t-open { border: 0; padding: 0; width: 100%; }
 .tile-grid button.t-open:hover { background: var(--color-amber-brand); cursor: pointer; }

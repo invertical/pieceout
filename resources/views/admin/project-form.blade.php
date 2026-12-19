@@ -37,9 +37,9 @@
                 @error('source')<p class="mt-1.5 text-sm text-red-700">{{ $message }}</p>@enderror</div>
 
             <div data-photo-only class="{{ $isPhoto ? '' : 'hidden' }}">
-                <label class="field-label" for="photos">Photos to build it from {{ $project->exists ? '(adds to the '.$project->photos()->count().' already in it)' : '' }}</label>
+                <label class="field-label" for="photos">{{ $project->exists ? 'Upload a new set of photos (builds a new mosaic and replaces this one)' : 'Photos to build it from' }}</label>
                 <input id="photos" type="file" name="photos[]" multiple accept="image/jpeg,image/png,image/webp,.zip,application/zip" class="text-sm">
-                <p class="mt-1.5 text-sm text-black/55">Pick images, a .zip of images, or both (up to 500 MB per file). More photos and more variety in colour make a better mosaic; photos are reused when there are fewer than tiles.</p>
+                <p class="mt-1.5 text-sm text-black/55">Pick images, a .zip of images, or both (up to 500 MB per file). More photos and more variety in colour make a better mosaic; photos are reused when there are fewer than tiles. Only the finished mosaic is kept, not the photos.</p>
                 @error('photos')<p class="mt-1.5 text-sm text-red-700">{{ $message }}</p>@enderror
                 @error('photos.*')<p class="mt-1.5 text-sm text-red-700">{{ $message }}</p>@enderror</div>
 
@@ -75,13 +75,6 @@
             <button class="btn-primary">{{ $project->exists ? 'Save' : 'Create project' }}</button>
         </form>
 
-        @if ($project->exists && $project->isPhoto() && $project->photos()->exists())
-            <form method="POST" action="{{ route('admin.projects.photos.remove', $project) }}" class="mt-6 text-right"
-                  onsubmit="return confirm('Remove all {{ $project->photos()->count() }} photos from this mosaic? This cannot be undone.')">
-                @csrf @method('DELETE')
-                <button class="text-sm font-semibold text-red-700 hover:underline">Remove all photos…</button>
-            </form>
-        @endif
         <script>
             function pieceoutType() {
                 const photo = document.querySelector('input[name=type]:checked')?.value === 'photo';

@@ -45,7 +45,7 @@
                     <div class="progress"><span style="width: {{ min(100, intdiv(100 * $project->processing_done, max(1, $project->processing_total))) }}%"></span></div>
                 @elseif ($project->isPhoto())
                     <p class="flex items-center gap-2 font-bold"><span class="diamond"></span> Photo mosaic</p>
-                    <p class="mt-2 text-sm text-black/65">Built from {{ number_format($project->photos()->count()) }} photos. Each tile is the photo whose colour best matches that spot of the reference, tinted toward it.</p>
+                    <p class="mt-2 text-sm text-black/65">Built from {{ number_format($project->photo_count) }} photos. Each tile is the photo whose colour best matches that spot of the reference, tinted toward it.</p>
                     @if ($project->processing_note)
                         @can('admin')<p class="mt-2 text-xs text-black/50">{{ $project->processing_note }}</p>@endcan
                     @endif
@@ -97,9 +97,11 @@
             @can('admin')
                 <div class="flex flex-wrap gap-2 border-t border-black/10 pt-5">
                     <a href="{{ route('admin.projects.edit', $project) }}" class="btn-ghost">Edit project</a>
+                    @unless ($project->isPhoto())
                     <form method="POST" action="{{ route('admin.projects.render', $project) }}">@csrf
                         <button class="btn-dark">Rebuild mosaic</button>
                     </form>
+                    @endunless
                 </div>
             @endcan
         </aside>
@@ -115,16 +117,22 @@
                 <span class="flex items-center gap-1.5"><span class="size-3 rounded-sm" style="background: repeating-linear-gradient(45deg,#2c2c31 0 2px,#202024 2px 4px)"></span> Being painted</span>
                 <span class="flex items-center gap-1.5"><span class="size-3 rounded-sm bg-amber-brand"></span> Yours</span>
                 @endunless
-                <a href="{{ route('projects.tiles', $project) }}" class="link">Browse the photos →</a>
+                @unless ($project->isPhoto())<a href="{{ route('projects.tiles', $project) }}" class="link">Browse the photos →</a>@endunless
             </div>
         </div>
-        <div class="tile-grid" style="grid-template-columns: repeat({{ $project->columns }}, minmax(0, 1fr)); max-width: {{ min(100, $project->columns * 7) }}rem;">
+        @php
+            $sheet = route('media.sheet', $project).'?v='.$project->rendered_at?->timestamp;
+            $bx = fn ($c) => $project->columns > 1 ? round(100 * $c / ($project->columns - 1), 4) : 0;
+            $by = fn ($r) => $project->rows > 1 ? round(100 * $r / ($project->rows - 1), 4) : 0;
+        @endphp
+        <div class="tile-grid" style="grid-template-columns: repeat({{ $project->columns }}, minmax(0, 1fr)); max-width: {{ min(100, $project->columns * 7) }}rem; --sheet: url('{{ $sheet }}'); --sheet-size: {{ $project->columns * 100 }}% {{ $project->rows * 100 }}%;">
             @foreach ($grid as $t)
                 @php $isMine = $user && $t->assigned_to === $user->id && ! $t->added_at; @endphp
-                @if ($t->added_at && $t->image_path)
-                    <a href="{{ route('media.tile', [$t, 'lg']) }}" class="t-done" title="{{ $t->label() }}" target="_blank" rel="noopener">
-                        <img src="{{ route('media.tile', [$t, 'sm']) }}?v={{ $t->added_at?->timestamp }}" alt="" loading="lazy" decoding="async">
-                    </a>
+                @if ($t->added_at && ! $t->image_path)
+                    <span class="t-done" style="background-position: {{ $bx($t->col) }}% {{ $by($t->row) }}%"></span>
+                @elseif ($t->added_at && $t->image_path)
+                    <a href="{{ route('media.tile', [$t, 'lg']) }}" class="t-done" title="{{ $t->label() }}" target="_blank" rel="noopener"
+                       style="background-position: {{ $bx($t->col) }}% {{ $by($t->row) }}%"></a>
                 @elseif ($t->assigned_to)
                     <span class="t-taken {{ $isMine ? 't-mine' : '' }}" title="{{ $isMine ? 'Your tile' : 'Being painted' }}"></span>
                 @elseif ($canTake && $project->participants_choose)

@@ -12,7 +12,8 @@ use ZipArchive;
 /**
  * Photo mosaics: turn uploaded files (images and/or zips of images, waiting in incoming/{project}/) into the
  * project's photo set, then match photos to tiles and render. Runs on the queue worker, so a big zip never
- * holds up a web request. With no files it just re-matches and renders (the "Rebuild" button).
+ * holds up a web request. Afterwards the photos are discarded: only the finished mosaic is kept, and a new
+ * upload builds a new mosaic from the new set.
  */
 class BuildPhotoMosaic implements ShouldQueue
 {
@@ -72,11 +73,14 @@ class BuildPhotoMosaic implements ShouldQueue
         Mosaic::matchPhotos($project);
         Mosaic::render($project);
         $total = $project->photos()->count();
+        // Dan, Dec 19: photo mosaics keep only the result (mosaic, full size, tile sheet), not the photo set.
+        Mosaic::discardPhotos($project);
         $project->forceFill([
             'processing_total' => 0, 'processing_done' => 0,
             'processing_note' => $added || $skipped
-                ? "Added {$added} ".($added === 1 ? 'photo' : 'photos').($skipped ? ", skipped {$skipped} that weren’t readable images" : '').". The mosaic uses {$total} in all."
-                : "Rebuilt from {$total} photos.",
+                ? "Built from {$added} ".($added === 1 ? 'photo' : 'photos').($skipped ? ", skipped {$skipped} that weren’t readable images" : '').'. The photos were not kept.'
+                : 'No readable photos were uploaded.',
+            'photo_count' => $total,
         ])->save();
     }
 

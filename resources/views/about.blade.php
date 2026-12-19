@@ -16,7 +16,7 @@
         </div>
         <div class="card mt-5 flex items-center gap-4 p-5 text-sm">
             <span class="diamond shrink-0"></span>
-            <span>Thanks to Nancy Nguyen for the Piece Out logo.</span>
+            <span>Thanks to Reagan Nguyen for the Piece Out logo.</span>
         </div>
     </div>
 </x-layouts.app>

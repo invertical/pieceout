@@ -68,7 +68,7 @@
     <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-6 text-sm text-black/60 sm:px-6">
         <span class="flex items-center gap-2"><span class="diamond"></span> Piece Out · collaborative light painting mosaics</span>
         <a href="{{ route('about') }}" class="hover:text-ink">About</a>
-        <span class="sm:ml-auto">Logo by Nancy Nguyen</span>
+        <span class="sm:ml-auto">Logo by Reagan Nguyen</span>
     </div>
 </footer>
 </body>

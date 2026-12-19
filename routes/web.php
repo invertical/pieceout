@@ -40,6 +40,7 @@ Route::middleware('auth')->group(function () {
     Route::put('/account/password', [AccountController::class, 'password'])->name('account.password');
 
     Route::get('/my-tiles', [TileController::class, 'mine'])->name('tiles.mine');
+    Route::get('/my-projects', [ProjectController::class, 'mine'])->name('projects.mine');
     Route::post('/projects/{project}/unlock', [TileController::class, 'unlock'])->middleware('throttle:10,1')->name('projects.unlock');
     Route::post('/projects/{project}/tiles/random', [TileController::class, 'random'])->name('tiles.random');
     Route::post('/projects/{project}/tiles/{tile}/claim', [TileController::class, 'claim'])->scopeBindings()->name('tiles.claim');

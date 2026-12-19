@@ -88,4 +88,20 @@ class Project extends Model
     {
         return $this->columns.' / '.$this->rows;
     }
+
+    /** Listed projects are public; hidden ones are seen by their creator and admins. */
+    public function isVisibleTo(?User $user): bool
+    {
+        return $this->is_listed || ($user && ($user->is_admin || $this->created_by === $user->id));
+    }
+
+    public function scopeVisibleTo($query, ?User $user)
+    {
+        if ($user?->is_admin) {
+            return $query;
+        }
+
+        return $query->where(fn ($q) => $q->where('is_listed', true)
+            ->when($user, fn ($q) => $q->orWhere('created_by', $user->id)));
+    }
 }

@@ -94,7 +94,7 @@ class TileController extends Controller
     private function checkCanTake(Request $request, Project $project): void
     {
         $user = $request->user();
-        abort_unless($project->is_listed || $user->is_admin, 404);
+        abort_unless($project->isVisibleTo($user), 404);
         if ($project->needsPassword() && ! $request->session()->get("unlocked.{$project->id}") && ! $user->is_admin) {
             abort(redirect()->route('projects.show', $project)->withErrors(['join_password' => 'This project needs its password first.']));
         }

@@ -31,6 +31,7 @@
                     </summary>
                     <div class="card absolute right-0 mt-2 w-52 p-1.5 text-sm font-medium">
                         <a href="{{ route('people.show', auth()->user()) }}" class="block rounded-lg px-3 py-2 hover:bg-black/5">My profile</a>
+                        <a href="{{ route('projects.mine') }}" class="block rounded-lg px-3 py-2 hover:bg-black/5">My projects</a>
                         <a href="{{ route('account.edit') }}" class="block rounded-lg px-3 py-2 hover:bg-black/5">Account settings</a>
                         @can('admin')
                             <a href="{{ route('admin.projects.create') }}" class="block rounded-lg px-3 py-2 hover:bg-black/5">New project</a>

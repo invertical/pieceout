@@ -205,6 +205,23 @@ class PieceOutTest extends TestCase
         $this->actingAs($admin)->get('/admin/projects/new')->assertOk();
     }
 
+    public function test_creator_sees_own_hidden_project(): void
+    {
+        $creator = User::factory()->create();
+        $other = User::factory()->create();
+        $p = $this->project(['is_listed' => false, 'title' => 'Secret Wave']);
+        $p->forceFill(['created_by' => $creator->id])->save();
+        $this->actingAs($creator)->get("/projects/{$p->slug}")->assertOk();
+        $this->actingAs($creator)->get('/')->assertSee('Secret Wave');
+        $this->actingAs($creator)->get('/my-projects')->assertOk()->assertSee('Secret Wave')->assertSee('Hidden');
+        $this->actingAs($other)->get("/projects/{$p->slug}")->assertNotFound();
+        $this->actingAs($other)->get('/')->assertDontSee('Secret Wave');
+        $this->actingAs($other)->get('/my-projects')->assertOk()->assertDontSee('Secret Wave');
+        $this->actingAs(User::factory()->admin()->create())->get('/my-projects')->assertSee('Secret Wave');
+        $this->post('/logout');
+        $this->get('/my-projects')->assertRedirect('/login');
+    }
+
     public function test_admin_creates_project_with_grid(): void
     {
         $admin = User::factory()->admin()->create();

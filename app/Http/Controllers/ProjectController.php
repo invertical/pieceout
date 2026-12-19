@@ -10,13 +10,25 @@ class ProjectController extends Controller
     public function index(Request $request)
     {
         $projects = Project::query()
-            ->when(! $request->user()?->is_admin, fn ($q) => $q->where('is_listed', true))
+            ->visibleTo($request->user())
             ->withCount(['tiles as done_count' => fn ($q) => $q->whereNotNull('added_at')])
             ->orderByDesc('created_at')
             ->get();
         [$finished, $open] = $projects->partition(fn ($p) => $p->isComplete());
 
         return view('home', ['open' => $open, 'finished' => $finished]);
+    }
+
+    public function mine(Request $request)
+    {
+        $user = $request->user();
+        $projects = Project::query()
+            ->when(! $user->is_admin, fn ($q) => $q->where('created_by', $user->id))
+            ->withCount(['tiles as done_count' => fn ($q) => $q->whereNotNull('added_at')])
+            ->orderByDesc('created_at')
+            ->get();
+
+        return view('projects.mine', ['projects' => $projects, 'all' => $user->is_admin]);
     }
 
     public function show(Request $request, Project $project)
@@ -49,6 +61,6 @@ class ProjectController extends Controller
 
     private function ensureVisible(Request $request, Project $project): void
     {
-        abort_unless($project->is_listed || $request->user()?->is_admin, 404);
+        abort_unless($project->isVisibleTo($request->user()), 404);
     }
 }

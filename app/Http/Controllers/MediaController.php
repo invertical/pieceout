@@ -57,7 +57,7 @@ class MediaController extends Controller
 
     private function visible(Request $request, Project $project): void
     {
-        abort_unless($project->is_listed || $request->user()?->is_admin, 404);
+        abort_unless($project->isVisibleTo($request->user()), 404);
     }
 
     private function send(string $path, ?string $download = null, bool $private = false)

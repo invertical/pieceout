@@ -1,7 +1,7 @@
 <x-layouts.app :title="$project->title" wide>
     @php
         $user = auth()->user();
-        $canTake = $user && $unlocked && ! $project->isComplete();
+        $canTake = $user && $unlocked && ! $project->isComplete() && ! $project->isPhoto();
     @endphp
 
     <div class="grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
@@ -38,7 +38,18 @@
             </div>
 
             <div class="card p-5">
-                @if ($project->isComplete())
+                @if ($project->isProcessing())
+                    <meta http-equiv="refresh" content="5">
+                    <p class="mb-2 font-bold">Building the photo mosaic…</p>
+                    <p class="mb-3 text-sm text-black/60">{{ $project->processing_note }} {{ number_format($project->processing_done) }} of {{ number_format($project->processing_total) }} done. This page refreshes itself.</p>
+                    <div class="progress"><span style="width: {{ min(100, intdiv(100 * $project->processing_done, max(1, $project->processing_total))) }}%"></span></div>
+                @elseif ($project->isPhoto())
+                    <p class="flex items-center gap-2 font-bold"><span class="diamond"></span> Photo mosaic</p>
+                    <p class="mt-2 text-sm text-black/65">Built from {{ number_format($project->photos()->count()) }} photos. Each tile is the photo whose colour best matches that spot of the reference, tinted toward it.</p>
+                    @if ($project->processing_note)
+                        @can('admin')<p class="mt-2 text-xs text-black/50">{{ $project->processing_note }}</p>@endcan
+                    @endif
+                @elseif ($project->isComplete())
                     <p class="flex items-center gap-2 font-bold"><span class="diamond"></span> This mosaic is finished. Thank you, everyone!</p>
                 @elseif (! $user)
                     <p class="mb-4 text-black/70">Sign in to grab a tile and add your piece of light.</p>
@@ -99,9 +110,11 @@
         <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
             <h2 class="text-2xl font-extrabold tracking-tight">Every tile</h2>
             <div class="flex flex-wrap items-center gap-4 text-xs font-semibold text-black/60">
+                @unless ($project->isPhoto())
                 <span class="flex items-center gap-1.5"><span class="size-3 rounded-sm bg-[#27272b]"></span> Open</span>
                 <span class="flex items-center gap-1.5"><span class="size-3 rounded-sm" style="background: repeating-linear-gradient(45deg,#2c2c31 0 2px,#202024 2px 4px)"></span> Being painted</span>
                 <span class="flex items-center gap-1.5"><span class="size-3 rounded-sm bg-amber-brand"></span> Yours</span>
+                @endunless
                 <a href="{{ route('projects.tiles', $project) }}" class="link">Browse the photos →</a>
             </div>
         </div>

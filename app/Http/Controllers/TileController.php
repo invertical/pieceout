@@ -63,6 +63,7 @@ class TileController extends Controller
 
     public function upload(Request $request, Tile $tile)
     {
+        abort_if($tile->project->isPhoto(), 404);
         abort_unless($tile->isOpenFor($request->user()), 403);
         $request->validate([
             'image' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:25600', 'dimensions:min_width=300,min_height=300'],
@@ -93,6 +94,7 @@ class TileController extends Controller
 
     private function checkCanTake(Request $request, Project $project): void
     {
+        abort_if($project->isPhoto(), 404);
         $user = $request->user();
         abort_unless($project->isVisibleTo($user), 404);
         if ($project->needsPassword() && ! $request->session()->get("unlocked.{$project->id}") && ! $user->is_admin) {

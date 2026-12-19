@@ -248,4 +248,75 @@ class PieceOutTest extends TestCase
         }
         $this->get("/projects/{$p->slug}")->assertSee('LightFan');
     }
+
+    private function jpegBytes(int $r, int $g, int $b, int $w = 200, int $h = 150): string
+    {
+        $img = imagecreatetruecolor($w, $h);
+        imagefill($img, 0, 0, imagecolorallocate($img, $r, $g, $b));
+        ob_start();
+        imagejpeg($img);
+
+        return ob_get_clean();
+    }
+
+    public function test_photo_mosaic_from_images_and_zip(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $zipPath = tempnam(sys_get_temp_dir(), 'z').'.zip';
+        $zip = new \ZipArchive;
+        $zip->open($zipPath, \ZipArchive::CREATE);
+        $zip->addFromString('set/red.jpg', $this->jpegBytes(220, 20, 20));
+        $zip->addFromString('set/green.JPG', $this->jpegBytes(20, 200, 30));
+        $zip->addFromString('__MACOSX/set/._red.jpg', 'junk');
+        $zip->addFromString('notes.txt', 'not an image');
+        $zip->addFromString('set/fake.jpg', '<?php echo 1; ?>');
+        $zip->close();
+        $blue = UploadedFile::fake()->createWithContent('blue.jpg', $this->jpegBytes(20, 40, 230));
+
+        $this->actingAs($admin)->post('/admin/projects', [
+            'type' => 'photo', 'title' => 'Photo Wave', 'columns' => 4, 'rows' => 3, 'tile_length' => 100,
+            'source' => UploadedFile::fake()->image('ref.jpg', 400, 300),
+            'photos' => [$blue, new UploadedFile($zipPath, 'set.zip', 'application/zip', null, true)],
+        ])->assertRedirect('/projects/photo-wave');
+
+        $p = Project::where('slug', 'photo-wave')->firstOrFail();
+        $this->assertTrue($p->isPhoto());
+        $this->assertSame(3, $p->photos()->count());                 // blue + red + green; junk and the fake skipped
+        $this->assertSame(12, $p->tiles()->whereNotNull('photo_id')->count());
+        $this->assertSame(0, $p->processing_total);
+        $this->assertStringContainsString('skipped 1', $p->processing_note);
+        $this->assertNotNull($p->render_path);
+        $this->assertSame([], Storage::disk('local')->files("incoming/{$p->id}"));
+
+        $this->actingAs(User::factory()->create())->get('/projects/photo-wave')->assertNotFound();  // hidden until listed
+        $page = $this->actingAs($admin)->get('/projects/photo-wave');
+        $page->assertOk()->assertSee('Built from 3 photos')->assertDontSee('Get a random tile');
+
+        $user = User::factory()->create();
+        $p->forceFill(['is_listed' => true])->save();
+        $this->actingAs($user)->post("/projects/photo-wave/tiles/random")->assertNotFound();
+
+        // rebuild keeps the set; removing photos clears the tiles
+        $this->actingAs($admin)->post("/admin/projects/photo-wave/render")->assertRedirect();
+        $this->assertSame(12, $p->tiles()->whereNotNull('photo_id')->count());
+        $this->actingAs($admin)->delete("/admin/projects/photo-wave/photos")->assertRedirect();
+        $this->assertSame(0, $p->photos()->count());
+        $this->assertSame(0, $p->tiles()->whereNotNull('image_path')->count());
+    }
+
+    public function test_photo_project_needs_photos_and_paint_project_does_not(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->post('/admin/projects', [
+            'type' => 'photo', 'title' => 'Empty', 'columns' => 3, 'rows' => 3, 'tile_length' => 100,
+            'source' => UploadedFile::fake()->image('ref.jpg', 300, 300),
+        ])->assertSessionHasErrors('photos');
+        $this->actingAs($admin)->post('/admin/projects', [
+            'title' => 'Paint', 'columns' => 3, 'rows' => 3, 'tile_length' => 100,
+            'max_tiles_per_person' => 2, 'max_open_tiles_per_person' => 1,
+            'source' => UploadedFile::fake()->image('ref.jpg', 300, 300),
+        ])->assertRedirect('/projects/paint');
+        $this->assertFalse(Project::where('slug', 'paint')->first()->isPhoto());
+    }
 }
+

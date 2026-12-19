@@ -54,6 +54,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/projects/{project}/edit', [AdminProjectController::class, 'edit'])->name('projects.edit');
         Route::put('/projects/{project}', [AdminProjectController::class, 'update'])->name('projects.update');
         Route::post('/projects/{project}/render', [AdminProjectController::class, 'render'])->name('projects.render');
+        Route::delete('/projects/{project}/photos', [AdminProjectController::class, 'removePhotos'])->name('projects.photos.remove');
         Route::delete('/tiles/{tile}/image', [AdminProjectController::class, 'removeTileImage'])->name('tiles.remove');
     });
 });

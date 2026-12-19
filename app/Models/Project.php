@@ -40,6 +40,22 @@ class Project extends Model
         return $this->hasMany(Tile::class);
     }
 
+    public function photos(): HasMany
+    {
+        return $this->hasMany(Photo::class);
+    }
+
+    /** A photo mosaic is built from a set of uploaded photos; a paint mosaic from tiles people recreate in light. */
+    public function isPhoto(): bool
+    {
+        return $this->type === 'photo';
+    }
+
+    public function isProcessing(): bool
+    {
+        return $this->processing_total > 0;
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Photo;
 use App\Models\Project;
 use App\Models\Tile;
 use GdImage;
@@ -16,6 +17,7 @@ use RuntimeException;
  *   projects/{id}-render-web.jpg     web size (max 2400 px)
  *   tiles/{project}/{tile}.jpg       uploaded tile art (re-encoded, no metadata)
  *   pieces/{project}/{tile}.jpg      cached reference piece of the source for one tile
+ *   photos/{project}/{photo}.jpg     photo mosaics: one photo of the set, square, PHOTO_EDGE px
  */
 class Mosaic
 {
@@ -26,6 +28,11 @@ class Mosaic
     public const TILE_MAX_EDGE = 1600;
 
     public const PIECE_SIZE = 600;
+
+    public const PHOTO_EDGE = 400;
+
+    /** Largest single image accepted (also per file inside a zip). */
+    public const PHOTO_MAX_BYTES = 40 * 1024 * 1024;
 
     public static function disk()
     {
@@ -58,20 +65,138 @@ class Mosaic
         if (! $img) {
             throw new RuntimeException('That file is not an image we can read.');
         }
-        if (function_exists('exif_read_data') && in_array($file->getMimeType(), ['image/jpeg', 'image/jpg'])) {
-            $exif = @exif_read_data($file->getRealPath());
-            $img = match ((int) ($exif['Orientation'] ?? 1)) {
-                3 => imagerotate($img, 180, 0),
-                6 => imagerotate($img, -90, 0),
-                8 => imagerotate($img, 90, 0),
-                default => $img,
-            };
+        if (in_array($file->getMimeType(), ['image/jpeg', 'image/jpg'])) {
+            $img = self::upright($img, $file->getRealPath());
         }
         $img = self::fit($img, self::TILE_MAX_EDGE);
         $path = "tiles/{$tile->project_id}/{$tile->id}.jpg";
         self::saveJpeg($img, $path, 88);
 
         return $path;
+    }
+
+    /** Turn a phone photo the right way up, from its EXIF orientation. */
+    public static function upright(GdImage $img, string $jpegFile): GdImage
+    {
+        if (! function_exists('exif_read_data')) {
+            return $img;
+        }
+        $exif = @exif_read_data($jpegFile);
+
+        return match ((int) ($exif['Orientation'] ?? 1)) {
+            3 => imagerotate($img, 180, 0),
+            6 => imagerotate($img, -90, 0),
+            8 => imagerotate($img, 90, 0),
+            default => $img,
+        };
+    }
+
+    /**
+     * Add one photo to a photo mosaic's set from raw bytes (an upload or a zip entry).
+     * Re-encoded as a centre-cropped square; nothing of the original file is kept. Null if not an image.
+     */
+    public static function storePhoto(string $bytes, Project $project, ?string $name, ?int $userId): ?Photo
+    {
+        if ($bytes === '' || strlen($bytes) > self::PHOTO_MAX_BYTES) {
+            return null;
+        }
+        $img = @imagecreatefromstring($bytes);
+        if (! $img) {
+            return null;
+        }
+        if (str_starts_with($bytes, "\xFF\xD8")) {
+            $tmp = tempnam(sys_get_temp_dir(), 'pho');
+            file_put_contents($tmp, $bytes);
+            $img = self::upright($img, $tmp);
+            @unlink($tmp);
+        }
+        $side = min(imagesx($img), imagesy($img));
+        if ($side < 50) {
+            return null;
+        }
+        $sq = imagecreatetruecolor(self::PHOTO_EDGE, self::PHOTO_EDGE);
+        imagecopyresampled($sq, $img, 0, 0, intdiv(imagesx($img) - $side, 2), intdiv(imagesy($img) - $side, 2),
+            self::PHOTO_EDGE, self::PHOTO_EDGE, $side, $side);
+        imagedestroy($img);
+        $one = imagecreatetruecolor(1, 1);
+        imagecopyresampled($one, $sq, 0, 0, 0, 0, 1, 1, self::PHOTO_EDGE, self::PHOTO_EDGE);
+        $c = imagecolorat($one, 0, 0);
+        $photo = $project->photos()->create([
+            'path' => '', 'r' => ($c >> 16) & 0xFF, 'g' => ($c >> 8) & 0xFF, 'b' => $c & 0xFF,
+            'original_name' => $name ? mb_substr(basename($name), 0, 200) : null, 'added_by' => $userId,
+        ]);
+        $path = "photos/{$project->id}/{$photo->id}.jpg";
+        self::saveJpeg($sq, $path, 88);
+        $photo->forceFill(['path' => $path])->save();
+
+        return $photo;
+    }
+
+    /**
+     * Photo mosaics: give every tile the photo whose average colour is closest to the source under it.
+     * Reuse is allowed (there may be fewer photos than tiles) but discouraged, and a photo is never placed
+     * right next to itself, so the set spreads across the picture. Returns how many tiles got a photo.
+     */
+    public static function matchPhotos(Project $project): int
+    {
+        $photos = $project->photos()->get(['id', 'path', 'r', 'g', 'b'])->all();
+        $tiles = $project->tiles()->get(['id', 'col', 'row']);
+        if (! $photos || ! $project->source_path) {
+            $project->tiles()->update(['image_path' => null, 'photo_id' => null, 'added_at' => null, 'added_by' => null]);
+
+            return 0;
+        }
+        $src = self::load($project->source_path);
+        $small = imagecreatetruecolor($project->columns, $project->rows);
+        imagecopyresampled($small, $src, 0, 0, 0, 0, $project->columns, $project->rows, imagesx($src), imagesy($src));
+        imagedestroy($src);
+
+        $n = count($photos);
+        $uses = array_fill(0, $n, 0);
+        $fairShare = max(1, $tiles->count() / $n);
+        $placed = [];                 // "col,row" => photo index
+        $order = $tiles->shuffle(crc32($project->slug));
+        $now = now();
+        $updates = [];
+        foreach ($order as $tile) {
+            [$r, $g, $b] = self::cellColor($small, $tile);
+            $near = [];
+            foreach ([[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]] as [$dx, $dy]) {
+                $k = ($tile->col + $dx).','.($tile->row + $dy);
+                if (isset($placed[$k])) {
+                    $near[$placed[$k]] = true;
+                }
+            }
+            $best = null;
+            $bestScore = INF;
+            foreach ($photos as $i => $p) {
+                if ($n > 9 && isset($near[$i])) {
+                    continue;
+                }
+                $rm = ($r + $p->r) / 2;
+                $dist = (2 + $rm / 256) * ($r - $p->r) ** 2 + 4 * ($g - $p->g) ** 2 + (2 + (255 - $rm) / 256) * ($b - $p->b) ** 2;
+                $score = $dist * (1 + 0.5 * ($uses[$i] / $fairShare) ** 2);
+                if ($score < $bestScore) {
+                    $bestScore = $score;
+                    $best = $i;
+                }
+            }
+            $best ??= array_rand($photos);
+            $uses[$best]++;
+            $placed[$tile->col.','.$tile->row] = $best;
+            $updates[$best][] = $tile->id;
+        }
+        imagedestroy($small);
+        foreach ($updates as $i => $ids) {
+            foreach (array_chunk($ids, 500) as $chunk) {
+                Tile::whereIn('id', $chunk)->update([
+                    'image_path' => $photos[$i]->path, 'photo_id' => $photos[$i]->id,
+                    'added_at' => $now, 'added_by' => $project->created_by,
+                ]);
+            }
+        }
+
+        return $tiles->count();
     }
 
     public static function storeSource(UploadedFile $file, Project $project): string
@@ -135,7 +260,7 @@ class Mosaic
             imagefilter($faded, IMG_FILTER_GRAYSCALE);
             imagecopymerge($canvas, $faded, 0, 0, 0, 0, $w, $h, 28);
             imagedestroy($faded);
-            if ($project->color_adjust) {
+            if ($project->color_adjust || $project->isPhoto()) {
                 $small = imagecreatetruecolor($project->columns, $project->rows);
                 imagecopyresampled($small, $src, 0, 0, 0, 0, $project->columns, $project->rows, imagesx($src), imagesy($src));
             }
@@ -159,7 +284,7 @@ class Mosaic
                 [$r, $g, $b] = self::cellColor($small, $tile);
                 $tint = imagecreatetruecolor($len, $len);
                 imagefill($tint, 0, 0, imagecolorallocate($tint, $r, $g, $b));
-                imagecopymerge($canvas, $tint, $tile->col * $len, $tile->row * $len, 0, 0, $len, $len, 35);
+                imagecopymerge($canvas, $tint, $tile->col * $len, $tile->row * $len, 0, 0, $len, $len, $project->isPhoto() ? 45 : 35);
                 imagedestroy($tint);
             }
             $count++;

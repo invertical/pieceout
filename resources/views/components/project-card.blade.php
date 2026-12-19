@@ -8,6 +8,9 @@
         @unless ($project->is_listed)
             <span class="absolute top-3 left-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-bold">Hidden</span>
         @endunless
+        @if ($project->isPhoto())
+            <span class="absolute bottom-3 left-3 rounded-full bg-black/70 px-2.5 py-1 text-xs font-bold text-white">Photo mosaic</span>
+        @endif
         @if ($project->needsPassword())
             <span class="absolute top-3 right-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-bold">Invite only</span>
         @endif

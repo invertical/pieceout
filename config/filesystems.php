@@ -38,6 +38,14 @@ return [
             'report' => false,
         ],
 
+        // On-demand backups from the admin Backups page (outside the app folder, not in git).
+        'backups' => [
+            'driver' => 'local',
+            'root' => env('BACKUP_ROOT', '/var/www/pieceout_backups'),
+            'throw' => false,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

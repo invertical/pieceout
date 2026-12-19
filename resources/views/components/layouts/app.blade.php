@@ -35,6 +35,7 @@
                         <a href="{{ route('account.edit') }}" class="block rounded-lg px-3 py-2 hover:bg-black/5">Account settings</a>
                         @can('admin')
                             <a href="{{ route('admin.projects.create') }}" class="block rounded-lg px-3 py-2 hover:bg-black/5">New project</a>
+                            <a href="{{ route('admin.backups') }}" class="block rounded-lg px-3 py-2 hover:bg-black/5">Backups</a>
                         @endcan
                         <form method="POST" action="{{ route('logout') }}">@csrf
                             <button class="w-full rounded-lg px-3 py-2 text-left hover:bg-black/5">Sign out</button>

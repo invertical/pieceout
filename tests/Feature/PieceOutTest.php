@@ -330,5 +330,46 @@ class PieceOutTest extends TestCase
         ])->assertRedirect('/projects/paint');
         $this->assertFalse(Project::where('slug', 'paint')->first()->isPhoto());
     }
+
+    public function test_backups_page_images_archive_and_safe_downloads(): void
+    {
+        $dir = sys_get_temp_dir().'/pieceout-backups-'.uniqid();
+        mkdir($dir, 0700);
+        config(['filesystems.disks.backups.root' => $dir]);
+        $this->project();   // puts a source image on the (fake) local disk
+        Storage::disk('local')->put('thumbs/160/x.jpg', 'cache');
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs(User::factory()->create())->get('/admin/backups')->assertForbidden();
+        $this->actingAs($admin)->get('/admin/backups')->assertOk()->assertSee('Back up images now');
+
+        // queue runs inline in tests: the archive is written right away
+        $this->actingAs($admin)->post('/admin/backups', ['kind' => 'images'])->assertRedirect('/admin/backups');
+        $zips = glob("$dir/pieceout-images-*.zip");
+        $this->assertCount(1, $zips);
+        $zip = new \ZipArchive;
+        $zip->open($zips[0]);
+        $names = array_map(fn ($i) => $zip->getNameIndex($i), range(0, $zip->numFiles - 1));
+        $zip->close();
+        $this->assertContains('MANIFEST.txt', $names);
+        $this->assertNotEmpty(array_filter($names, fn ($n) => str_starts_with($n, 'projects/')));
+        $this->assertEmpty(array_filter($names, fn ($n) => str_starts_with($n, 'thumbs/')));
+        $this->actingAs($admin)->get('/admin/backups')->assertSee('Images backed up');
+
+        $name = basename($zips[0]);
+        $this->actingAs($admin)->get("/admin/backups/$name")->assertOk()->assertDownload($name);
+        file_put_contents("$dir/notes.txt", 'secret');
+        $this->actingAs($admin)->get('/admin/backups/notes.txt')->assertNotFound();
+        $this->actingAs($admin)->get('/admin/backups/..%2F.env')->assertNotFound();
+        $this->actingAs(User::factory()->create())->get("/admin/backups/$name")->assertForbidden();
+
+        $this->actingAs($admin)->post('/admin/backups', ['kind' => 'database']);   // sqlite in tests: fails cleanly
+        $this->actingAs($admin)->get('/admin/backups')->assertSee('Backup failed');
+
+        $this->actingAs($admin)->delete("/admin/backups/$name")->assertRedirect();
+        $this->assertFileDoesNotExist($zips[0]);
+        array_map('unlink', glob("$dir/*"));
+        rmdir($dir);
+    }
 }
 

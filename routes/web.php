@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AdminBackupController;
 use App\Http\Controllers\AdminProjectController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MediaController;
@@ -55,6 +56,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/projects/{project}/edit', [AdminProjectController::class, 'edit'])->name('projects.edit');
         Route::put('/projects/{project}', [AdminProjectController::class, 'update'])->name('projects.update');
         Route::post('/projects/{project}/render', [AdminProjectController::class, 'render'])->name('projects.render');
+        Route::get('/backups', [AdminBackupController::class, 'index'])->name('backups');
+        Route::post('/backups', [AdminBackupController::class, 'store'])->name('backups.store');
+        Route::get('/backups/{filename}', [AdminBackupController::class, 'download'])->where('filename', '[A-Za-z0-9._-]+')->name('backups.download');
+        Route::delete('/backups/{filename}', [AdminBackupController::class, 'destroy'])->where('filename', '[A-Za-z0-9._-]+')->name('backups.destroy');
         Route::delete('/tiles/{tile}/image', [AdminProjectController::class, 'removeTileImage'])->name('tiles.remove');
     });
 });

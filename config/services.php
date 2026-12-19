@@ -14,6 +14,14 @@ return [
     |
     */
 
+    // Mail goes out through the Light Painters Mailgun domain (Dan's free Mailgun account allows one domain).
+    'mailgun' => [
+        'domain' => env('MAILGUN_DOMAIN'),
+        'secret' => env('MAILGUN_SECRET'),
+        'endpoint' => env('MAILGUN_ENDPOINT', 'api.mailgun.net'),
+        'scheme' => 'https',
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

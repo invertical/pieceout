@@ -8,7 +8,13 @@
             <p>Piece Out has hosted community mosaics including the International Day of Light “Starry Night” with the Light Painting World Alliance, “White Light Only” and “Quarantine”.</p>
             <p class="font-semibold text-ink">— Dan Chick</p>
         </div>
-        <div class="card mt-10 flex items-center gap-4 p-5 text-sm">
+        <div class="card mt-10 p-6">
+            <p class="eyebrow mb-2">Part of the LightPainters.com family</p>
+            <p class="text-black/75">Piece Out is a sister project of <a href="https://www.lightpainters.com" class="link">LightPainters.com</a>,
+                the home for light painters to share their work, find each other and learn. Same community, same people behind it.</p>
+            <a href="https://www.lightpainters.com" class="btn-dark mt-4">Visit LightPainters.com</a>
+        </div>
+        <div class="card mt-5 flex items-center gap-4 p-5 text-sm">
             <span class="diamond shrink-0"></span>
             <span>Thanks to Nancy Nguyen for the Piece Out logo.</span>
         </div>
